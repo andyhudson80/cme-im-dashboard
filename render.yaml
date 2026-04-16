@@ -2,8 +2,7 @@ services:
   - type: web
     name: cme-im-dashboard
     env: static
-    staticPublishPath: .
-    buildCommand: echo "static site"
+    staticPublishPath: ./
     routes:
       - type: rewrite
         source: /*
