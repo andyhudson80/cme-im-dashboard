@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CME INITIAL MARGIN ENGINE // MERIDIAN RISK v4.2</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #00ff88;
+  --green2: #00cc6a;
+  --cyan: #00d4ff;
+  --amber: #ffb300;
+  --red: #ff3355;
+  --purple: #b060ff;
+  --bg: #00000a;
+  --panel: #03030f;
+  --panel2: #060618;
+  --border: rgba(0,255,136,0.18);
+  --border2: rgba(0,212,255,0.15);
+  --dim: #ffffff18;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--green);
+  font-family: 'Share Tech Mono', 'Courier New', monospace;
+  font-size: 12px;
+  min-height: 100vh;
+  overflow-x: hidden;
+  padding-bottom: 36px;
+  background-image:
+    radial-gradient(ellipse at 20% 0%, rgba(0,40,80,0.4) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 100%, rgba(0,80,20,0.2) 0%, transparent 60%);
+}
+
+/* Scanlines */
+body::after {
+  content: '';
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0,0,0,0.04) 3px, rgba(0,0,0,0.04) 4px);
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* ── HEADER ── */
+.header {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; gap: 18px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #000018 0%, #00000a 100%);
+  backdrop-filter: blur(12px);
+}
+
+.logo-block { display: flex; flex-direction: column; gap: 2px; }
+
+.logo-main {
+  font-family: 'Orbitron', monospace;
+  font-size: 19px; font-weight: 900;
+  letter-spacing: 3px; color: #fff;
+  text-shadow: 0 0 24px var(--cyan), 0 0 48px rgba(0,212,255,0.3);
+}
+
+.logo-sub {
+  font-size: 9px; letter-spacing: 5px;
+  color: rgba(0,212,255,0.5); text-transform: uppercase;
+}
+
+.header-divider {
+  width: 1px; height: 36px;
+  background: linear-gradient(180deg, transparent, var(--border), transparent);
+}
+
+.status-cluster { display: flex; gap: 14px; align-items: center; }
+
+.stat-pill {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--dim);
+  background: rgba(255,255,255,0.02);
+  font-size: 10px; letter-spacing: 1px;
+  color: rgba(255,255,255,0.5);
+}
+
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 7px var(--green);
+  animation: pulse 1.8s ease-in-out infinite;
+}
+.dot.amber { background: var(--amber); box-shadow: 0 0 7px var(--amber); }
+.dot.cyan { background: var(--cyan); box-shadow: 0 0 7px var(--cyan); animation-delay: 0.6s; }
+.dot.red { background: var(--red); box-shadow: 0 0 7px var(--red); }
+
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+
+.live-counter {
+  font-size: 10px; color: rgba(255,255,255,0.3);
+  letter-spacing: 1px; text-align: right;
+}
+
+#clock {
+  font-family: 'Orbitron', monospace;
+  font-size: 13px; color: rgba(0,212,255,0.7);
+  letter-spacing: 2px; min-width: 80px; text-align: right;
+}
+
+.btn-go {
+  font-family: 'Orbitron', monospace;
+  font-size: 16px; font-weight: 900; letter-spacing: 6px;
+  padding: 8px 36px;
+  background: transparent;
+  border: 2px solid var(--green);
+  color: var(--green);
+  cursor: pointer;
+  position: relative; overflow: hidden;
+  transition: all 0.15s;
+  box-shadow: 0 0 18px rgba(0,255,136,0.2), inset 0 0 0 transparent;
+  text-shadow: 0 0 8px var(--green);
+}
+.btn-go:hover {
+  background: rgba(0,255,136,0.08);
+  box-shadow: 0 0 40px rgba(0,255,136,0.5), inset 0 0 20px rgba(0,255,136,0.1);
+  text-shadow: 0 0 16px var(--green);
+  transform: scale(1.03);
+}
+.btn-go:active { transform: scale(0.97); }
+.btn-go:disabled { opacity: 0.4; cursor: default; transform: none; }
+.btn-go::before {
+  content: '';
+  position: absolute; top: 0; left: -100%;
+  width: 60%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0,255,136,0.15), transparent);
+  transition: left 0.4s;
+}
+.btn-go:hover::before { left: 150%; }
+
+.btn-reset {
+  font-family: 'Orbitron', monospace;
+  font-size: 11px; letter-spacing: 2px;
+  padding: 7px 18px;
+  background: transparent; border: 1px solid rgba(255,51,85,0.4);
+  color: rgba(255,51,85,0.6); cursor: pointer;
+  transition: all 0.15s;
+}
+.btn-reset:hover { border-color: var(--red); color: var(--red); background: rgba(255,51,85,0.06); }
+
+/* ── LOG STRIP ── */
+#log-strip {
+  padding: 4px 18px;
+  border-bottom: 1px solid rgba(0,255,136,0.06);
+  background: rgba(0,0,0,0.3);
+  min-height: 28px;
+  display: flex; align-items: center; gap: 8px;
+  overflow: hidden;
+}
+#log-strip .log-prefix { color: rgba(0,212,255,0.4); font-size: 10px; }
+#log-strip .log-msg { font-size: 10px; color: rgba(255,255,255,0.45); }
+#log-strip .log-msg.ok { color: var(--green); }
+#log-strip .log-msg.warn { color: var(--amber); }
+#log-strip .log-msg.run { color: var(--cyan); }
+.cursor-blink {
+  display: inline-block; width: 7px; height: 12px;
+  background: var(--green); vertical-align: middle;
+  animation: blink 0.9s step-end infinite; margin-left: 3px;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* ── MAIN ── */
+#main { padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ── PANEL ── */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+.panel::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+  opacity: 0.4;
+}
+.panel.cyan-accent { border-color: var(--border2); }
+.panel.cyan-accent::before { background: linear-gradient(90deg, transparent, var(--cyan), transparent); }
+
+/* Corner brackets */
+.panel::after {
+  content: '';
+  position: absolute; bottom: 0; right: 0;
+  width: 12px; height: 12px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.panel-hdr {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid rgba(0,255,136,0.08);
+  background: linear-gradient(90deg, rgba(0,255,136,0.04) 0%, transparent 60%);
+}
+.panel-hdr.cyan { background: linear-gradient(90deg, rgba(0,212,255,0.05) 0%, transparent 60%); }
+.panel-hdr.amber { background: linear-gradient(90deg, rgba(255,179,0,0.05) 0%, transparent 60%); }
+
+.panel-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px; letter-spacing: 3px; font-weight: 700;
+  color: var(--cyan);
+}
+.panel-title.green { color: var(--green); }
+.panel-title.amber { color: var(--amber); }
+.panel-title.purple { color: var(--purple); }
+
+.panel-badge {
+  font-size: 9px; letter-spacing: 2px;
+  padding: 2px 7px; border: 1px solid rgba(0,212,255,0.2);
+  color: rgba(0,212,255,0.5);
+}
+.panel-badge.green { border-color: rgba(0,255,136,0.2); color: rgba(0,255,136,0.5); }
+.panel-badge.amber { border-color: rgba(255,179,0,0.2); color: rgba(255,179,0,0.5); }
+.panel-badge.run {
+  border-color: rgba(0,255,136,0.5); color: var(--green);
+  box-shadow: 0 0 8px rgba(0,255,136,0.2);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.panel-ts { margin-left: auto; font-size: 9px; color: rgba(255,255,255,0.2); }
+
+/* ── PORTFOLIO TABLE ── */
+.portfolio-loading {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 14px;
+  color: var(--amber);
+}
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid rgba(255,179,0,0.2);
+  border-top: 2px solid var(--amber);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.load-text { font-size: 11px; letter-spacing: 2px; }
+.load-sub { font-size: 9px; color: rgba(255,179,0,0.5); margin-top: 2px; letter-spacing: 1px; }
+
+.prog-bar { height: 2px; background: rgba(255,179,0,0.1); margin: 0 14px; }
+.prog-fill { height: 100%; background: var(--amber); width: 0%; box-shadow: 0 0 6px var(--amber); transition: width 0.08s linear; }
+
+.tbl-wrap { overflow: auto; max-height: 190px; padding: 8px 14px 10px; }
+.data-tbl { width: 100%; border-collapse: collapse; font-size: 11px; white-space: nowrap; }
+.data-tbl th {
+  text-align: left; padding: 3px 14px 5px 0;
+  color: rgba(0,212,255,0.7); font-size: 9px; letter-spacing: 2px; font-weight: normal;
+  border-bottom: 1px solid rgba(0,212,255,0.15);
+}
+.data-tbl td { padding: 3px 14px 3px 0; color: rgba(255,255,255,0.55); border-bottom: 1px solid rgba(255,255,255,0.03); }
+.data-tbl td.sym { color: #fff; font-weight: bold; }
+.data-tbl td.pos { color: var(--green); }
+.data-tbl td.neg { color: var(--red); }
+.data-tbl td.hi { color: var(--amber); }
+.data-tbl td.right { text-align: right; }
+.data-tbl tr:hover td { background: rgba(255,255,255,0.02); }
+.tbl-footer {
+  padding: 5px 14px 8px;
+  display: flex; gap: 20px;
+  font-size: 9px; color: rgba(255,255,255,0.25); letter-spacing: 1px;
+  border-top: 1px solid rgba(255,255,255,0.04);
+}
+.tbl-footer span { color: rgba(0,212,255,0.6); }
+
+/* ── TWO COL ── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* ── VAR HISTOGRAMS ── */
+.hist-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; padding: 10px 14px 8px; }
+.hist-item {}
+.hist-lbl {
+  font-size: 9px; letter-spacing: 2px; color: rgba(0,212,255,0.6);
+  text-align: center; margin-bottom: 4px;
+}
+.hist-canvas-wrap { height: 110px; position: relative; }
+
+.var-metrics { padding: 8px 14px 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; border-top: 1px solid rgba(0,255,136,0.06); }
+.metric-box {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 5px 9px; border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(255,255,255,0.015);
+}
+.metric-lbl { font-size: 9px; color: rgba(255,255,255,0.4); letter-spacing: 1px; }
+.metric-val { font-size: 13px; color: var(--amber); text-shadow: 0 0 6px rgba(255,179,0,0.5); font-weight: bold; }
+.metric-val.big { font-size: 15px; color: var(--green); text-shadow: 0 0 10px rgba(0,255,136,0.6); }
+.metric-val.red { color: var(--red); text-shadow: 0 0 6px rgba(255,51,85,0.5); }
+
+/* ── SPAN TABLE ── */
+.span-tbl-wrap { overflow: auto; max-height: 230px; padding: 8px 14px 6px; }
+.span-footer {
+  padding: 6px 14px 8px;
+  display: flex; justify-content: space-between; align-items: center;
+  border-top: 1px solid rgba(0,255,136,0.06);
+}
+.span-im-lbl { font-size: 9px; color: rgba(255,255,255,0.3); letter-spacing: 2px; }
+.span-im-val { font-family: 'Orbitron', monospace; font-size: 16px; color: var(--amber); text-shadow: 0 0 10px rgba(255,179,0,0.5); }
+
+/* ── OPTIMIZATION ── */
+.opt-body { display: grid; grid-template-columns: 1fr 260px; gap: 14px; padding: 12px 14px; }
+.opt-chart-area {}
+.opt-chart-lbl {
+  font-size: 9px; color: rgba(255,255,255,0.25); letter-spacing: 2px;
+  margin-bottom: 6px; text-align: center;
+}
+.opt-canvas-wrap { height: 180px; position: relative; }
+
+.opt-right { display: flex; flex-direction: column; gap: 10px; }
+
+.im-display {
+  border: 1px solid rgba(0,255,136,0.25);
+  background: rgba(0,255,136,0.03);
+  padding: 16px; text-align: center; position: relative; overflow: hidden;
+}
+.im-display::before {
+  content: '';
+  position: absolute; top: 0; left: -100%; width: 200%;
+  height: 1px; background: linear-gradient(90deg, transparent, var(--green), transparent);
+  animation: scan-h 3s linear infinite;
+}
+@keyframes scan-h { to { left: 100%; } }
+.im-display-lbl { font-size: 9px; letter-spacing: 3px; color: rgba(255,255,255,0.3); margin-bottom: 6px; }
+.im-display-val {
+  font-family: 'Orbitron', monospace; font-size: 26px; font-weight: 900;
+  color: var(--green); text-shadow: 0 0 20px rgba(0,255,136,0.7), 0 0 40px rgba(0,255,136,0.3);
+}
+.im-display-delta { font-size: 11px; color: var(--green); margin-top: 4px; opacity: 0.8; }
+
+.opt-stat-grid { display: flex; flex-direction: column; gap: 5px; }
+.opt-stat {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 4px 8px; border-left: 2px solid rgba(0,255,136,0.2);
+  background: rgba(0,255,136,0.02);
+  font-size: 10px;
+}
+.opt-stat-lbl { color: rgba(255,255,255,0.35); letter-spacing: 1px; }
+.opt-stat-val { color: rgba(255,255,255,0.7); font-weight: bold; }
+.opt-stat-val.green { color: var(--green); }
+.opt-stat-val.amber { color: var(--amber); }
+.opt-stat-val.red { color: var(--red); }
+.opt-stat-val.cyan { color: var(--cyan); }
+
+.iter-badge {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 6px 8px;
+  border: 1px solid rgba(0,212,255,0.15);
+  background: rgba(0,212,255,0.03);
+  font-size: 10px;
+}
+.iter-lbl { color: rgba(0,212,255,0.5); letter-spacing: 1px; }
+.iter-val { font-family: 'Orbitron', monospace; font-size: 12px; color: var(--cyan); }
+
+/* Convergence mini-chart */
+.conv-chart-wrap { height: 60px; border: 1px solid rgba(0,255,136,0.1); padding: 4px; background: rgba(0,0,0,0.3); }
+.conv-lbl { font-size: 8px; color: rgba(255,255,255,0.2); letter-spacing: 2px; margin-bottom: 3px; }
+
+/* ── TICKER ── */
+.ticker {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+  height: 28px; overflow: hidden;
+  background: #00000f; border-top: 1px solid rgba(0,212,255,0.12);
+  display: flex; align-items: center;
+}
+.ticker-track {
+  display: flex; gap: 48px;
+  animation: ticker-scroll 90s linear infinite;
+  white-space: nowrap; align-items: center;
+}
+@keyframes ticker-scroll { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+.tick-item { font-size: 10px; color: rgba(255,255,255,0.35); letter-spacing: 1px; }
+.tick-item .sym-t { color: rgba(255,255,255,0.6); margin-right: 5px; }
+.tick-item .up { color: var(--green); }
+.tick-item .dn { color: var(--red); }
+
+/* ── HIDDEN ── */
+.hidden { display: none !important; }
+
+/* Animate in */
+.fade-in { animation: fadeIn 0.5s ease forwards; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+/* Glowing border while running */
+.running { animation: glow-border 2s ease-in-out infinite; }
+@keyframes glow-border {
+  0%,100%{box-shadow:0 0 0 0 transparent}
+  50%{box-shadow:0 0 20px rgba(0,255,136,0.15), inset 0 0 20px rgba(0,255,136,0.02)}
+}
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ─────────────────────────────────────────────── -->
+<header class="header">
+  <div class="logo-block">
+    <div class="logo-main">CME IM ENGINE</div>
+    <div class="logo-sub">Cross-Margining Optimization System · MERIDIAN RISK v4.2</div>
+  </div>
+  <div class="header-divider"></div>
+  <div class="status-cluster">
+    <div class="stat-pill"><span class="dot"></span> CONNECTED</div>
+    <div class="stat-pill"><span class="dot cyan"></span> LIVE FEED</div>
+    <div class="stat-pill" id="msg-rate"><span class="dot amber"></span> <span id="rate-val">847</span> msg/s</div>
+    <div class="stat-pill" id="engine-status"><span class="dot red" id="engine-dot"></span> <span id="engine-lbl">IDLE</span></div>
+  </div>
+  <div class="header-right">
+    <div class="live-counter">
+      <div>ACCOUNT: <span style="color:rgba(0,212,255,0.7)">CME-CLR-TEST-001</span></div>
+      <div>MODEL: <span style="color:rgba(0,255,136,0.6)">SPAN 4.0 / HisSim VaR</span></div>
+    </div>
+    <div id="clock">--:--:--</div>
+    <button class="btn-go" id="btn-go" onclick="startDemo()">GO</button>
+    <button class="btn-reset" onclick="resetDemo()">RESET</button>
+  </div>
+</header>
+
+<!-- ── LOG STRIP ──────────────────────────────────────────── -->
+<div id="log-strip">
+  <span class="log-prefix">[SYS]</span>
+  <span class="log-msg" id="log-msg">ENGINE READY. AWAITING INSTRUCTION.<span class="cursor-blink"></span></span>
+</div>
+
+<!-- ── MAIN ───────────────────────────────────────────────── -->
+<div id="main">
+
+  <!-- PORTFOLIO PANEL -->
+  <div class="panel hidden fade-in" id="portfolio-panel">
+    <div class="panel-hdr amber">
+      <div class="panel-title amber">PORTFOLIO LOADER</div>
+      <div class="panel-badge amber">CLEARING ACCOUNT: CME-CLR-TEST-001</div>
+      <div class="panel-badge amber" id="port-status-badge">LOADING</div>
+      <div class="panel-ts" id="port-ts"></div>
+    </div>
+    <div id="portfolio-loading" class="portfolio-loading">
+      <div class="spinner"></div>
+      <div>
+        <div class="load-text">LOADING PORTFOLIO FROM CME CLEARING SYSTEM...</div>
+        <div class="load-sub">FETCHING POSITIONS · VALIDATING CONTRACTS · PRICING MARKS</div>
+      </div>
+    </div>
+    <div class="prog-bar"><div class="prog-fill" id="prog-fill"></div></div>
+    <div id="portfolio-table" class="hidden">
+      <div class="tbl-wrap">
+        <table class="data-tbl" id="port-tbl">
+          <thead>
+            <tr>
+              <th>SYMBOL</th><th>TYPE</th><th>EXPIRY</th>
+              <th class="right">NET POS</th><th class="right">PRICE</th>
+              <th class="right">NOTIONAL ($)</th><th class="right">DV01/BBP</th>
+              <th class="right">NET DELTA</th><th class="right">SECTOR</th>
+            </tr>
+          </thead>
+          <tbody id="port-tbody"></tbody>
+        </table>
+      </div>
+      <div class="tbl-footer">
+        <div>POSITIONS: <span id="pos-count">—</span></div>
+        <div>TOTAL NOTIONAL: <span id="total-notional">—</span></div>
+        <div>GROSS DELTA: <span id="gross-delta">—</span></div>
+        <div>AS OF: <span id="port-date">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VAR + SPAN ROW -->
+  <div class="two-col hidden fade-in" id="calc-row">
+
+    <!-- VAR PANEL -->
+    <div class="panel">
+      <div class="panel-hdr cyan">
+        <div class="panel-title">VAR INITIAL MARGIN</div>
+        <div class="panel-badge">99% CI · 1-DAY HORIZON</div>
+        <div class="panel-badge run" id="var-run-badge">COMPUTING</div>
+        <div class="panel-ts" id="var-ts"></div>
+      </div>
+      <div class="hist-row">
+        <div class="hist-item">
+          <div class="hist-lbl">MODEL 0 · HIS-SIM (1000D)</div>
+          <div class="hist-canvas-wrap"><canvas id="hist0"></canvas></div>
+        </div>
+        <div class="hist-item">
+          <div class="hist-lbl">MODEL 1 · FILT-HS (EWMA)</div>
+          <div class="hist-canvas-wrap"><canvas id="hist1"></canvas></div>
+        </div>
+        <div class="hist-item">
+          <div class="hist-lbl">MODEL 2 · MONTE CARLO (10K)</div>
+          <div class="hist-canvas-wrap"><canvas id="hist2"></canvas></div>
+        </div>
+      </div>
+      <div class="var-metrics">
+        <div class="metric-box">
+          <span class="metric-lbl">VAR MODEL 0</span>
+          <span class="metric-val" id="var0-val">—</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-lbl">VAR MODEL 1</span>
+          <span class="metric-val" id="var1-val">—</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-lbl">VAR MODEL 2</span>
+          <span class="metric-val" id="var2-val">—</span>
+        </div>
+        <div class="metric-box" style="border-color:rgba(0,255,136,0.18)">
+          <span class="metric-lbl">VAR IM (MAX+ADD-ON)</span>
+          <span class="metric-val big" id="var-im-val">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPAN PANEL -->
+    <div class="panel cyan-accent">
+      <div class="panel-hdr">
+        <div class="panel-title green">SPAN INITIAL MARGIN</div>
+        <div class="panel-badge green">SPAN 4.0 · CME RULEBOOK</div>
+        <div class="panel-badge run" id="span-run-badge">COMPUTING</div>
+        <div class="panel-ts" id="span-ts"></div>
+      </div>
+      <div class="span-tbl-wrap">
+        <table class="data-tbl" id="span-tbl">
+          <thead>
+            <tr>
+              <th>CONTRACT</th>
+              <th class="right">NET POS</th>
+              <th class="right">SCAN RISK ($)</th>
+              <th class="right">INTCMM CHGE ($)</th>
+              <th class="right">INTRACMM OFF ($)</th>
+              <th class="right">NET DELTA</th>
+              <th class="right">TIER</th>
+            </tr>
+          </thead>
+          <tbody id="span-tbody"></tbody>
+        </table>
+      </div>
+      <div class="span-footer">
+        <div>
+          <div class="span-im-lbl">TOTAL SPAN IM</div>
+          <div class="span-im-val" id="span-im-val">—</div>
+        </div>
+        <div style="text-align:right">
+          <div class="span-im-lbl">INTERCMM CREDITS</div>
+          <div style="font-size:13px;color:var(--green);text-shadow:0 0 6px rgba(0,255,136,0.5)" id="span-credits">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- OPTIMIZATION PANEL -->
+  <div class="panel hidden fade-in running" id="opt-panel">
+    <div class="panel-hdr" style="background:linear-gradient(90deg,rgba(176,96,255,0.06) 0%,transparent 60%)">
+      <div class="panel-title purple">CROSS-MARGINING OPTIMIZER</div>
+      <div class="panel-badge" style="border-color:rgba(176,96,255,0.3);color:rgba(176,96,255,0.7)">SPAN ↔ VAR ALLOCATION SEARCH</div>
+      <div class="panel-badge run" id="opt-badge">RUNNING</div>
+      <div style="margin-left:8px;font-size:9px;color:rgba(255,255,255,0.2);letter-spacing:1px">
+        MINIMIZING TOTAL IM ACROSS ALLOCATION SPACE
+      </div>
+      <div class="panel-ts" id="opt-ts"></div>
+    </div>
+    <div class="opt-body">
+      <div class="opt-chart-area">
+        <div class="opt-chart-lbl">SPAN/VAR ALLOCATION WEIGHTS PER CONTRACT (0 = FULL SPAN, 1 = FULL VAR) — LIVE OPTIMIZER STATE</div>
+        <div class="opt-canvas-wrap"><canvas id="opt-chart"></canvas></div>
+        <div style="display:flex;justify-content:space-between;padding:4px 0;font-size:9px;color:rgba(255,255,255,0.2)">
+          <span>← FULL SPAN</span><span>ALLOCATION WEIGHT</span><span>FULL VAR →</span>
+        </div>
+        <div class="conv-lbl">IM CONVERGENCE TRACE</div>
+        <div class="conv-chart-wrap"><canvas id="conv-chart"></canvas></div>
+      </div>
+
+      <div class="opt-right">
+        <div class="im-display">
+          <div class="im-display-lbl">OPTIMIZED TOTAL IM</div>
+          <div class="im-display-val" id="opt-im-val">—</div>
+          <div class="im-display-delta" id="opt-im-delta">▼ searching...</div>
+        </div>
+        <div class="opt-stat-grid">
+          <div class="opt-stat">
+            <span class="opt-stat-lbl">BENCHMARK IM</span>
+            <span class="opt-stat-val amber" id="bench-im">$3,234,750</span>
+          </div>
+          <div class="opt-stat">
+            <span class="opt-stat-lbl">VAR COMPONENT</span>
+            <span class="opt-stat-val cyan" id="var-comp">—</span>
+          </div>
+          <div class="opt-stat">
+            <span class="opt-stat-lbl">SPAN COMPONENT</span>
+            <span class="opt-stat-val green" id="span-comp">—</span>
+          </div>
+          <div class="opt-stat">
+            <span class="opt-stat-lbl">SAVINGS vs BENCHMARK</span>
+            <span class="opt-stat-val green" id="savings-val">—</span>
+          </div>
+          <div class="opt-stat">
+            <span class="opt-stat-lbl">SAVINGS %</span>
+            <span class="opt-stat-val green" id="savings-pct">—</span>
+          </div>
+        </div>
+        <div class="iter-badge">
+          <span class="iter-lbl">ITERATION</span>
+          <span class="iter-val" id="iter-val">0</span>
+        </div>
+        <div class="iter-badge" style="border-color:rgba(176,96,255,0.2);background:rgba(176,96,255,0.03)">
+          <span class="iter-lbl" style="color:rgba(176,96,255,0.5)">CONVERGENCE</span>
+          <span class="iter-val" style="color:var(--purple)" id="conv-val">SEARCHING</span>
+        </div>
+        <div class="opt-stat" style="border-left-color:rgba(176,96,255,0.3)">
+          <span class="opt-stat-lbl">BEST FOUND</span>
+          <span class="opt-stat-val" style="color:var(--purple)" id="best-found">—</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- ── TICKER ─────────────────────────────────────────────── -->
+<div class="ticker">
+  <div class="ticker-track" id="ticker-track"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  DATA CONSTANTS
+// ═══════════════════════════════════════════════════════════════
+const PORTFOLIO = [
+  {sym:'ZN Mar26', type:'FUT', exp:'2026-03-20', pos:'+500', price:'109-28+', notional:'54,921,875', dv01:'423.67', delta:'+492.3', sector:'RATES'},
+  {sym:'ZB Mar26', type:'FUT', exp:'2026-03-20', pos:'+200', price:'120-08',  notional:'24,016,000', dv01:'847.23', delta:'+196.7', sector:'RATES'},
+  {sym:'ZF Mar26', type:'FUT', exp:'2026-03-20', pos:'-300', price:'106-085', notional:'31,812,500', dv01:'212.34', delta:'-297.8', sector:'RATES'},
+  {sym:'ZT Mar26', type:'FUT', exp:'2026-03-20', pos:'+1000',price:'101-300', notional:'50,650,000', dv01:'98.45',  delta:'+999.1', sector:'RATES'},
+  {sym:'SR3 Jun26', type:'FUT', exp:'2026-06-15', pos:'-2500',price:'94.585',  notional:'61,250,000', dv01:'25.00',  delta:'-2499.4',sector:'RATES/MM'},
+  {sym:'ES  Jun26', type:'FUT', exp:'2026-06-20', pos:'+50',  price:'5847.50', notional:'146,187,500',dv01:'—',      delta:'+50.0',  sector:'EQUITY'},
+  {sym:'NQ  Jun26', type:'FUT', exp:'2026-06-20', pos:'-25',  price:'21435.00',notional:'53,587,500', dv01:'—',      delta:'-25.0',  sector:'EQUITY'},
+  {sym:'YM  Jun26', type:'FUT', exp:'2026-06-20', pos:'+75',  price:'44230.00',notional:'33,172,500', dv01:'—',      delta:'+75.0',  sector:'EQUITY'},
+  {sym:'RTY Jun26', type:'FUT', exp:'2026-06-20', pos:'+100', price:'2187.50', notional:'10,937,500', dv01:'—',      delta:'+100.0', sector:'EQUITY'},
+  {sym:'CL  May26', type:'FUT', exp:'2026-05-20', pos:'+100', price:'74.25',   notional:'742,500',    dv01:'—',      delta:'+100.0', sector:'ENERGY'},
+  {sym:'NG  Jun26', type:'FUT', exp:'2026-06-28', pos:'-500', price:'3.847',   notional:'192,350',    dv01:'—',      delta:'-500.0', sector:'ENERGY'},
+  {sym:'GC  Jun26', type:'FUT', exp:'2026-06-27', pos:'+30',  price:'3245.60', notional:'9,736,800',  dv01:'—',      delta:'+30.0',  sector:'METALS'},
+  {sym:'SI  Jul26', type:'FUT', exp:'2026-07-28', pos:'-100', price:'34.125',  notional:'17,062,500', dv01:'—',      delta:'-100.0', sector:'METALS'},
+  {sym:'ZC  Jul26', type:'FUT', exp:'2026-07-14', pos:'+300', price:'478.25',  notional:'717,375',    dv01:'—',      delta:'+300.0', sector:'GRAINS'},
+  {sym:'ZS  Nov26', type:'FUT', exp:'2026-11-14', pos:'-200', price:'1023.50', notional:'2,047,000',  dv01:'—',      delta:'-200.0', sector:'GRAINS'},
+];
+
+const SPAN_DATA = [
+  {sym:'ZN Mar26', pos:'+500',  scan:'423,671', intcmm:'-67,234', intra:'89,123',  delta:'+492.3', tier:'A1'},
+  {sym:'ZB Mar26', pos:'+200',  scan:'167,890', intcmm:'-23,456', intra:'34,567',  delta:'+196.7', tier:'A1'},
+  {sym:'ZF Mar26', pos:'-300',  scan:'98,234',  intcmm:'-14,567', intra:'21,890',  delta:'-297.8', tier:'A2'},
+  {sym:'ZT Mar26', pos:'+1000', scan:'234,560', intcmm:'-31,230', intra:'45,670',  delta:'+999.1', tier:'A2'},
+  {sym:'SR3 Jun26',pos:'-2500', scan:'312,450', intcmm:'-52,300', intra:'67,890',  delta:'-2499.4',tier:'A3'},
+  {sym:'ES  Jun26',pos:'+50',   scan:'387,500', intcmm:'-45,000', intra:'0',       delta:'+50.0',  tier:'B1'},
+  {sym:'NQ  Jun26',pos:'-25',   scan:'267,175', intcmm:'-38,500', intra:'0',       delta:'-25.0',  tier:'B1'},
+  {sym:'YM  Jun26',pos:'+75',   scan:'198,344', intcmm:'-28,000', intra:'0',       delta:'+75.0',  tier:'B2'},
+  {sym:'RTY Jun26',pos:'+100',  scan:'147,250', intcmm:'-22,500', intra:'0',       delta:'+100.0', tier:'B2'},
+  {sym:'CL  May26',pos:'+100',  scan:'174,500', intcmm:'0',       intra:'0',       delta:'+100.0', tier:'C1'},
+  {sym:'NG  Jun26',pos:'-500',  scan:'96,175',  intcmm:'0',       intra:'0',       delta:'-500.0', tier:'C1'},
+  {sym:'GC  Jun26',pos:'+30',   scan:'87,340',  intcmm:'-5,600',  intra:'0',       delta:'+30.0',  tier:'C2'},
+  {sym:'SI  Jul26',pos:'-100',  scan:'68,250',  intcmm:'-4,800',  intra:'0',       delta:'-100.0', tier:'C2'},
+  {sym:'ZC  Jul26',pos:'+300',  scan:'45,560',  intcmm:'-2,340',  intra:'12,450',  delta:'+300.0', tier:'D1'},
+  {sym:'ZS  Nov26',pos:'-200',  scan:'38,120',  intcmm:'-1,980',  intra:'9,870',   delta:'-200.0', tier:'D1'},
+];
+
+const FUTURES_LABELS = ['ZN','ZB','ZF','ZT','SR3','ES','NQ','YM','RTY','CL','NG','GC','SI','ZC','ZS'];
+
+const VAR_0 = 2847320, VAR_1 = 2634180, VAR_2 = 3012640, VAR_IM = 2968500;
+const SPAN_IM_VAL = 3234750, SPAN_CREDITS = -334280;
+const OPT_START = 3234750, OPT_TARGET = 2187400;
+
+const TICKER_DATA = [
+  {sym:'ZN Mar26', price:'109-28+', chg:'+0-005'}, {sym:'ZB Mar26', price:'120-08', chg:'-0-02'},
+  {sym:'ZF Mar26', price:'106-085', chg:'+0-002'}, {sym:'ZT Mar26', price:'101-300', chg:'+0-001'},
+  {sym:'ES  Jun26', price:'5,847.50', chg:'+12.25'}, {sym:'NQ  Jun26', price:'21,435.00', chg:'+45.75'},
+  {sym:'CL  May26', price:'74.25', chg:'-0.42'}, {sym:'GC  Jun26', price:'3,245.60', chg:'+8.30'},
+  {sym:'SI  Jul26', price:'34.125', chg:'-0.215'}, {sym:'NG  Jun26', price:'3.847', chg:'+0.023'},
+  {sym:'ZC  Jul26', price:'478.25', chg:'+3.50'}, {sym:'ZS  Nov26', price:'1,023.50', chg:'-5.25'},
+  {sym:'YM  Jun26', price:'44,230', chg:'+85'}, {sym:'RTY Jun26', price:'2,187.50', chg:'+6.80'},
+  {sym:'SR3 Jun26', price:'94.585', chg:'-0.010'},
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let running = false;
+let optWeights = FUTURES_LABELS.map(() => 0.3 + Math.random() * 0.4);
+let optIteration = 0;
+let currentIM = OPT_START;
+let bestIM = OPT_START;
+let optInterval = null;
+let convHistory = [];
+let convChart = null, optChart = null;
+let varCharts = [];
+
+// ═══════════════════════════════════════════════════════════════
+//  CLOCK & TICKER
+// ═══════════════════════════════════════════════════════════════
+function updateClock() {
+  const n = new Date();
+  document.getElementById('clock').textContent =
+    n.toUTCString().slice(17,25) + ' UTC';
+}
+setInterval(updateClock, 1000); updateClock();
+
+function buildTicker() {
+  const track = document.getElementById('ticker-track');
+  const items = [...TICKER_DATA, ...TICKER_DATA]; // duplicate for seamless loop
+  items.forEach(t => {
+    const up = t.chg[0] !== '-';
+    const el = document.createElement('div');
+    el.className = 'tick-item';
+    el.innerHTML = `<span class="sym-t">${t.sym}</span>${t.price} <span class="${up?'up':'dn'}">${t.chg}</span>`;
+    track.appendChild(el);
+  });
+}
+buildTicker();
+
+// Jitter the msg rate
+setInterval(() => {
+  const base = 847;
+  document.getElementById('rate-val').textContent = (base + Math.floor((Math.random()-0.5)*80));
+}, 1200);
+
+// ═══════════════════════════════════════════════════════════════
+//  LOG HELPER
+// ═══════════════════════════════════════════════════════════════
+function log(msg, cls='', prefix='SYS') {
+  document.querySelector('#log-strip .log-prefix').textContent = `[${prefix}]`;
+  const el = document.getElementById('log-msg');
+  el.className = 'log-msg ' + cls;
+  el.innerHTML = msg + '<span class="cursor-blink"></span>';
+}
+
+function ts() { return new Date().toUTCString().slice(17,25) + ' UTC'; }
+
+// ═══════════════════════════════════════════════════════════════
+//  HISTOGRAM GENERATION
+// ═══════════════════════════════════════════════════════════════
+function makeHistData(std, skewFactor, tailBump, noiseSeed) {
+  const N = 42, xmin = -3200000, xmax = 2000000;
+  const step = (xmax - xmin) / N;
+  const labels = [], data = [];
+  for (let i = 0; i < N; i++) {
+    const x = xmin + (i + 0.5) * step;
+    const z = (x - (-std * 0.15)) / std;
+    let d = Math.exp(-0.5 * z * z);
+    // Skew
+    if (x < -std * 1.5) d *= (1 + tailBump * 0.8);
+    if (x < -std * 2.5) d *= (1 + tailBump * 0.5);
+    // Noise
+    d *= (1 + 0.15 * Math.sin(i * noiseSeed * 0.9) + 0.08 * Math.cos(i * noiseSeed * 1.4));
+    labels.push(x);
+    data.push(Math.max(0, d));
+  }
+  return { labels, data, step, xmin };
+}
+
+function varBucketIdx(hist, varVal) {
+  for (let i = 0; i < hist.labels.length; i++) {
+    if (hist.labels[i] > -Math.abs(varVal)) return i;
+  }
+  return Math.floor(hist.labels.length * 0.06);
+}
+
+function buildHistChart(canvasId, histData, varVal, color) {
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  const cutoff = varBucketIdx(histData, varVal);
+  const bgColors = histData.labels.map((_, i) =>
+    i <= cutoff ? 'rgba(255,51,85,0.75)' : color
+  );
+  return new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: histData.labels,
+      datasets: [{
+        data: histData.data,
+        backgroundColor: bgColors,
+        borderWidth: 0,
+        barPercentage: 1,
+        categoryPercentage: 1,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { display: false, grid: { display: false } },
+        y: { display: false, grid: { display: false }, min: 0 }
+      },
+      animation: { duration: 600 }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  OPTIMIZATION CHART
+// ═══════════════════════════════════════════════════════════════
+function buildOptChart() {
+  const ctx = document.getElementById('opt-chart').getContext('2d');
+  optChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: FUTURES_LABELS,
+      datasets: [{
+        label: 'SPAN/VAR Weight',
+        data: [...optWeights],
+        backgroundColor: optWeights.map(w =>
+          w > 0.6 ? 'rgba(0,212,255,0.7)' : w < 0.4 ? 'rgba(0,255,136,0.7)' : 'rgba(176,96,255,0.7)'
+        ),
+        borderColor: optWeights.map(w =>
+          w > 0.6 ? 'rgba(0,212,255,1)' : w < 0.4 ? 'rgba(0,255,136,1)' : 'rgba(176,96,255,1)'
+        ),
+        borderWidth: 1,
+        borderRadius: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: {
+          label: (ctx) => {
+            const w = ctx.raw;
+            const spanFrac = (1 - w) * 100, varFrac = w * 100;
+            return `SPAN: ${spanFrac.toFixed(0)}%  VAR: ${varFrac.toFixed(0)}%`;
+          }
+        },
+        backgroundColor: '#000020', borderColor: 'rgba(0,212,255,0.3)', borderWidth: 1,
+        titleColor: 'rgba(0,212,255,0.8)', bodyColor: 'rgba(255,255,255,0.6)'
+      }},
+      scales: {
+        x: {
+          ticks: { color: 'rgba(255,255,255,0.4)', font: { size: 9, family: 'Share Tech Mono' } },
+          grid: { color: 'rgba(255,255,255,0.03)' },
+          border: { color: 'rgba(255,255,255,0.06)' }
+        },
+        y: {
+          min: 0, max: 1,
+          ticks: {
+            color: 'rgba(255,255,255,0.3)', font: { size: 9 },
+            callback: v => (v * 100).toFixed(0) + '%'
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          border: { color: 'rgba(255,255,255,0.06)' }
+        }
+      },
+      animation: { duration: 400 }
+    }
+  });
+}
+
+function buildConvChart() {
+  const ctx = document.getElementById('conv-chart').getContext('2d');
+  convChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        data: [],
+        borderColor: 'rgba(0,255,136,0.8)',
+        backgroundColor: 'rgba(0,255,136,0.05)',
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        tension: 0.3,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: {
+        x: { display: false },
+        y: {
+          ticks: { color: 'rgba(255,255,255,0.2)', font: { size: 8 },
+            callback: v => '$' + (v/1e6).toFixed(2) + 'M'
+          },
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          border: { display: false }
+        }
+      },
+      animation: { duration: 0 }
+    }
+  });
+}
+
+function updateOptChart() {
+  if (!optChart) return;
+  optChart.data.datasets[0].data = [...optWeights];
+  optChart.data.datasets[0].backgroundColor = optWeights.map(w =>
+    w > 0.6 ? 'rgba(0,212,255,0.7)' : w < 0.4 ? 'rgba(0,255,136,0.7)' : 'rgba(176,96,255,0.65)'
+  );
+  optChart.data.datasets[0].borderColor = optWeights.map(w =>
+    w > 0.6 ? 'rgba(0,212,255,1)' : w < 0.4 ? 'rgba(0,255,136,1)' : 'rgba(176,96,255,1)'
+  );
+  optChart.update();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  FORMAT HELPERS
+// ═══════════════════════════════════════════════════════════════
+function fmt$(n) { return '$' + Math.round(n).toLocaleString('en-US'); }
+function fmtTs(el) { if(el) el.textContent = ts(); }
+
+// ═══════════════════════════════════════════════════════════════
+//  PHASE 1 — PORTFOLIO
+// ═══════════════════════════════════════════════════════════════
+function showPortfolio() {
+  return new Promise(resolve => {
+    const panel = document.getElementById('portfolio-panel');
+    panel.classList.remove('hidden');
+    fmtTs(document.getElementById('port-ts'));
+    log('LOADING PORTFOLIO FROM CME CLEARING SYSTEM...', 'run', 'PORT');
+
+    let pct = 0;
+    const fill = document.getElementById('prog-fill');
+    const iv = setInterval(() => {
+      pct += 2 + Math.random() * 3;
+      if (pct >= 100) { pct = 100; clearInterval(iv); }
+      fill.style.width = pct + '%';
+    }, 60);
+
+    setTimeout(() => {
+      document.getElementById('portfolio-loading').classList.add('hidden');
+      document.getElementById('portfolio-table').classList.remove('hidden');
+      document.getElementById('port-status-badge').textContent = 'LOADED';
+      document.getElementById('port-status-badge').className = 'panel-badge green';
+      fmtTs(document.getElementById('port-ts'));
+
+      const tbody = document.getElementById('port-tbody');
+      PORTFOLIO.forEach((r, i) => {
+        setTimeout(() => {
+          const tr = document.createElement('tr');
+          const posClass = r.pos[0] === '+' ? 'pos' : 'neg';
+          const deltaClass = r.delta[0] === '+' ? 'pos' : r.delta[0] === '-' ? 'neg' : '';
+          tr.innerHTML = `
+            <td class="sym">${r.sym}</td>
+            <td>${r.type}</td>
+            <td>${r.exp}</td>
+            <td class="right ${posClass}">${r.pos}</td>
+            <td class="right hi">${r.price}</td>
+            <td class="right">${r.notional}</td>
+            <td class="right">${r.dv01}</td>
+            <td class="right ${deltaClass}">${r.delta}</td>
+            <td class="right">${r.sector}</td>
+          `;
+          tbody.appendChild(tr);
+        }, i * 80);
+      });
+
+      setTimeout(() => {
+        document.getElementById('pos-count').textContent = PORTFOLIO.length;
+        document.getElementById('total-notional').textContent = '$497,033,950';
+        document.getElementById('gross-delta').textContent = '+789.1 DV01 equiv';
+        document.getElementById('port-date').textContent = ts();
+        log('PORTFOLIO LOADED: 15 CONTRACTS, NOTIONAL $497M', 'ok', 'PORT');
+        resolve();
+      }, PORTFOLIO.length * 80 + 200);
+    }, 2000);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PHASE 2 — VAR + SPAN
+// ═══════════════════════════════════════════════════════════════
+function showCalcPanels() {
+  return new Promise(resolve => {
+    const row = document.getElementById('calc-row');
+    row.classList.remove('hidden');
+    fmtTs(document.getElementById('var-ts'));
+    fmtTs(document.getElementById('span-ts'));
+
+    // Build histograms after a brief delay
+    log('RUNNING VAR MODEL 0: HISTORICAL SIMULATION (1000 DAYS)...', 'run', 'VAR');
+    setTimeout(() => {
+      const h0 = makeHistData(680000, -0.1, 0.4, 2.7);
+      const h1 = makeHistData(620000, -0.05, 0.7, 1.9);
+      const h2 = makeHistData(730000, -0.15, 0.2, 3.1);
+      varCharts[0] = buildHistChart('hist0', h0, VAR_0, 'rgba(0,212,255,0.45)');
+      setTimeout(() => {
+        log('RUNNING VAR MODEL 1: FILTERED HISTORICAL (EWMA VOL)...', 'run', 'VAR');
+        varCharts[1] = buildHistChart('hist1', h1, VAR_1, 'rgba(0,255,136,0.45)');
+        setTimeout(() => {
+          log('RUNNING VAR MODEL 2: MONTE CARLO (10,000 PATHS)...', 'run', 'VAR');
+          varCharts[2] = buildHistChart('hist2', h2, VAR_2, 'rgba(176,96,255,0.45)');
+          setTimeout(() => {
+            // Populate VaR metrics
+            document.getElementById('var0-val').textContent = fmt$(VAR_0);
+            document.getElementById('var1-val').textContent = fmt$(VAR_1);
+            document.getElementById('var2-val').textContent = fmt$(VAR_2);
+            document.getElementById('var-im-val').textContent = fmt$(VAR_IM);
+            document.getElementById('var-run-badge').textContent = 'COMPLETE';
+            document.getElementById('var-run-badge').className = 'panel-badge green';
+
+            log('RUNNING SPAN 4.0 CALCULATION...', 'run', 'SPAN');
+            // SPAN table
+            const tbody = document.getElementById('span-tbody');
+            SPAN_DATA.forEach((r, i) => {
+              setTimeout(() => {
+                const tr = document.createElement('tr');
+                const posClass = r.pos[0] === '+' ? 'pos' : 'neg';
+                const deltaClass = r.delta[0] === '+' ? 'pos' : r.delta[0] === '-' ? 'neg' : '';
+                tr.innerHTML = `
+                  <td class="sym">${r.sym}</td>
+                  <td class="right ${posClass}">${r.pos}</td>
+                  <td class="right hi">$${r.scan}</td>
+                  <td class="right neg">$(${r.intcmm.replace('-','')})</td>
+                  <td class="right pos">$${r.intra}</td>
+                  <td class="right ${deltaClass}">${r.delta}</td>
+                  <td class="right">${r.tier}</td>
+                `;
+                tbody.appendChild(tr);
+                if (i === SPAN_DATA.length - 1) {
+                  setTimeout(() => {
+                    document.getElementById('span-im-val').textContent = fmt$(SPAN_IM_VAL);
+                    document.getElementById('span-credits').textContent = fmt$(SPAN_CREDITS);
+                    document.getElementById('span-run-badge').textContent = 'COMPLETE';
+                    document.getElementById('span-run-badge').className = 'panel-badge green';
+                    log('VAR IM: ' + fmt$(VAR_IM) + '  |  SPAN IM: ' + fmt$(SPAN_IM_VAL) + '  — LAUNCHING OPTIMIZER', 'ok', 'CALC');
+                    setTimeout(resolve, 600);
+                  }, 300);
+                }
+              }, i * 55);
+            });
+          }, 700);
+        }, 500);
+      }, 500);
+    }, 400);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  PHASE 3 — OPTIMIZATION
+// ═══════════════════════════════════════════════════════════════
+function showOptimizer() {
+  const panel = document.getElementById('opt-panel');
+  panel.classList.remove('hidden');
+  fmtTs(document.getElementById('opt-ts'));
+  document.getElementById('bench-im').textContent = fmt$(SPAN_IM_VAL);
+
+  buildOptChart();
+  buildConvChart();
+
+  // Step the optimizer
+  optInterval = setInterval(stepOptimizer, 1000 + Math.random() * 500);
+}
+
+function stepOptimizer() {
+  optIteration++;
+  const k = 0.018;
+  const noise = (Math.random() - 0.5) * 35000 * Math.exp(-k * optIteration * 0.5);
+  currentIM = OPT_TARGET + (OPT_START - OPT_TARGET) * Math.exp(-k * optIteration) + noise;
+  if (currentIM < bestIM) bestIM = currentIM;
+
+  // Perturb weights
+  optWeights = optWeights.map(w => {
+    const delta = (Math.random() - 0.5) * 0.12;
+    return Math.max(0.02, Math.min(0.98, w + delta));
+  });
+  updateOptChart();
+
+  // Conv history
+  convHistory.push(currentIM);
+  if (convHistory.length > 80) convHistory.shift();
+  convChart.data.labels = convHistory.map((_, i) => i);
+  convChart.data.datasets[0].data = convHistory;
+  convChart.update();
+
+  // Update display
+  const savings = SPAN_IM_VAL - currentIM;
+  const savingsPct = (savings / SPAN_IM_VAL * 100).toFixed(2);
+  const varComp = currentIM * (0.35 + Math.random() * 0.05);
+  const spanComp = currentIM - varComp;
+
+  document.getElementById('opt-im-val').textContent = fmt$(currentIM);
+  document.getElementById('opt-im-delta').textContent = '▼ ' + fmt$(savings) + ' vs benchmark';
+  document.getElementById('var-comp').textContent = fmt$(varComp);
+  document.getElementById('span-comp').textContent = fmt$(spanComp);
+  document.getElementById('savings-val').textContent = fmt$(savings);
+  document.getElementById('savings-pct').textContent = savingsPct + '%';
+  document.getElementById('best-found').textContent = fmt$(bestIM);
+  document.getElementById('iter-val').textContent = optIteration.toLocaleString();
+
+  const converged = optIteration > 60 && Math.abs(currentIM - OPT_TARGET) < 50000;
+  if (converged) {
+    document.getElementById('conv-val').textContent = 'CONVERGED';
+    document.getElementById('conv-val').style.color = 'var(--green)';
+    document.getElementById('opt-badge').textContent = 'CONVERGED';
+    document.getElementById('opt-badge').className = 'panel-badge green';
+    log('OPTIMIZER CONVERGED AT ITERATION ' + optIteration + ' — OPTIMAL IM: ' + fmt$(bestIM), 'ok', 'OPT');
+    clearInterval(optInterval);
+    setEngineStatus('COMPLETE', 'green');
+  } else {
+    const phase = optIteration < 20 ? 'EXPLORING' : optIteration < 50 ? 'REFINING' : 'CONVERGING';
+    document.getElementById('conv-val').textContent = phase;
+    log('OPTIMIZER ITERATION ' + optIteration + ' — CURRENT IM: ' + fmt$(Math.round(currentIM)), 'run', 'OPT');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  ENGINE STATUS
+// ═══════════════════════════════════════════════════════════════
+function setEngineStatus(label, color) {
+  document.getElementById('engine-lbl').textContent = label;
+  const dot = document.getElementById('engine-dot');
+  dot.className = 'dot ' + (color === 'green' ? '' : color);
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  MAIN DEMO FLOW
+// ═══════════════════════════════════════════════════════════════
+async function startDemo() {
+  if (running) return;
+  running = true;
+  document.getElementById('btn-go').disabled = true;
+  setEngineStatus('RUNNING', 'amber');
+  log('INITIALIZING RISK ENGINE v4.2 — CME CROSS-MARGINING MODULE', 'run');
+
+  await showPortfolio();
+  await new Promise(r => setTimeout(r, 500));
+  await showCalcPanels();
+  await new Promise(r => setTimeout(r, 500));
+  showOptimizer();
+}
+
+function resetDemo() {
+  if (optInterval) clearInterval(optInterval);
+  running = false; optIteration = 0; currentIM = OPT_START; bestIM = OPT_START;
+  convHistory = []; optWeights = FUTURES_LABELS.map(() => 0.3 + Math.random() * 0.4);
+
+  ['portfolio-panel','calc-row','opt-panel'].forEach(id => {
+    document.getElementById(id).classList.add('hidden');
+  });
+  document.getElementById('prog-fill').style.width = '0%';
+  document.getElementById('portfolio-loading').classList.remove('hidden');
+  document.getElementById('portfolio-table').classList.add('hidden');
+  document.getElementById('port-tbody').innerHTML = '';
+  document.getElementById('span-tbody').innerHTML = '';
+  ['var0-val','var1-val','var2-val','var-im-val','span-im-val','span-credits','opt-im-val','savings-val','savings-pct','var-comp','span-comp','best-found','iter-val'].forEach(id => {
+    const el = document.getElementById(id); if(el) el.textContent = '—';
+  });
+  document.getElementById('opt-im-delta').textContent = '▼ searching...';
+  document.getElementById('port-status-badge').textContent = 'LOADING';
+  document.getElementById('port-status-badge').className = 'panel-badge amber';
+  ['var-run-badge','span-run-badge'].forEach(id => {
+    const el = document.getElementById(id);
+    el.textContent = 'COMPUTING'; el.className = 'panel-badge run';
+  });
+  document.getElementById('opt-badge').textContent = 'RUNNING';
+  document.getElementById('opt-badge').className = 'panel-badge run';
+  document.getElementById('conv-val').textContent = 'SEARCHING';
+  document.getElementById('conv-val').style.color = 'var(--purple)';
+
+  varCharts.forEach(c => { if(c) c.destroy(); }); varCharts = [];
+  if (optChart) { optChart.destroy(); optChart = null; }
+  if (convChart) { convChart.destroy(); convChart = null; }
+
+  document.getElementById('btn-go').disabled = false;
+  setEngineStatus('IDLE', 'red');
+  log('ENGINE RESET. AWAITING INSTRUCTION.', '', 'SYS');
+}
+</script>
+</body>
+</html>

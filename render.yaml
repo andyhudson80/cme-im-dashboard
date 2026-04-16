@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: cme-im-dashboard
+    env: static
+    staticPublishPath: .
+    buildCommand: echo "static site"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
